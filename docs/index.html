@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UrduGuard Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clean admin dashboard for moderation work, as the person asked.
+   IDEA: an operations console: sidebar, KPI cards, chart cards, a challenge table and an activity feed.
+   PICTURE: grouped bars comparing rules and AI accuracy for each Pakistani language challenge.
+   COLOUR and TYPE: soft grey ground, white cards, dark slate ink, green for AI, red for drops; Inter, Nastaliq for Urdu.
+   LAYOUT: fixed sidebar left, breadcrumb header, KPI row, three chart cards, table plus timeline. */
+:root{color-scheme:light dark;--bg:light-dark(#f0f2f5,#121418);--card:light-dark(#ffffff,#1b1e24);--ink:light-dark(#344767,#e8ebf2);--mute:light-dark(#7b809a,#9aa1b5);--line:light-dark(#e9ecef,#2a2e37);--tile:light-dark(#262a33,#e8ebf2);--tileink:light-dark(#fff,#121418);--g:#4caf50;--gd:light-dark(#2e7d32,#7bd17f);--r:light-dark(#e53935,#ff8a80);--acc:#4caf50;--ok:var(--gd);--bad:var(--r);--panel:var(--card)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh;gap:0}
+.side{background:var(--card);margin:16px 0 16px 16px;border-radius:16px;padding:18px 14px;box-shadow:0 2px 12px rgb(0 0 0/.05);position:sticky;top:16px;height:calc(100vh - 32px);display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;padding:4px 10px 16px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.brand svg{flex:none}
+.nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:10px 12px;border-radius:10px;min-height:44px;cursor:pointer}
+.nav svg{flex:none;opacity:.8}
+a.nav{text-decoration:none}
+.nav[aria-current=page]{background:var(--tile);color:var(--tileink);box-shadow:0 4px 10px rgb(0 0 0/.15)}
+.nav:hover:not([aria-current=page]){background:var(--bg)}
+.sec{font-size:11px;font-weight:600;color:var(--mute);padding:14px 12px 4px;letter-spacing:.02em}
+.side .foot{margin-top:auto;font-size:12px;color:var(--mute);padding:10px 12px;line-height:1.5}
+main{padding:16px clamp(16px,2.4vw,28px) 40px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;padding:6px 0 18px}
+.crumb{font-size:13px;color:var(--mute)}.crumb b{color:var(--ink);font-weight:500}
+h1{font-size:clamp(24px,2.6vw,30px);line-height:1.15;font-weight:700;margin:6px 0 4px}
+h2{font-size:17px;font-weight:600;margin:0 0 2px}
+.sub{color:var(--mute);margin:0;max-width:70ch;font-size:14px}
+.search{min-height:44px;width:min(260px,100%);border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;font-size:16px;background:var(--card);color:var(--ink)}
+.card{background:var(--card);border-radius:14px;padding:18px;box-shadow:0 2px 12px rgb(0 0 0/.05);border:1px solid var(--line)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px}
+.kpi{position:relative;padding-right:76px}
+.kpi .l{font-size:13px;color:var(--mute)}.kpi .v{font-size:clamp(24px,2.4vw,28px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3}
+.kpi .ic{position:absolute;top:16px;right:16px;width:46px;height:46px;border-radius:12px;background:var(--tile);color:var(--tileink);display:grid;place-items:center;box-shadow:0 4px 12px rgb(0 0 0/.18)}
+.kpi .d{border-top:1px solid var(--line);margin:12px -76px 0 0;padding-top:10px;font-size:13px;color:var(--mute)}
+.up{color:var(--gd);font-weight:600}.down{color:var(--r);font-weight:600}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:16px}
+.ch{min-height:300px;display:flex;flex-direction:column}
+.cols{flex:1;display:flex;align-items:flex-end;gap:10px;height:170px;margin:16px 0 6px;padding-left:28px;position:relative;border-bottom:1px solid var(--line)}
+.cols .grid{position:absolute;left:28px;right:0;border-top:1px dashed var(--line);font-size:11px;color:var(--mute)}
+.cols .grid span{position:absolute;left:-28px;top:-8px;width:24px;text-align:right}
+.col{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:3px;height:100%;position:relative;z-index:1}
+.col i{display:block;width:min(16px,42%);border-radius:5px 5px 0 0;background:var(--g);min-height:2px;transition:height .4s ease}
+.col i.k{background:var(--tile)}.col i.t{background:transparent;border:2px dashed var(--line);border-bottom:0}
+.xl{display:flex;gap:10px;padding-left:28px;font-size:11px;color:var(--mute)}
+.xl span{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cf{border-top:1px solid var(--line);margin-top:auto;padding-top:10px;font-size:12px;color:var(--mute)}
+.lg{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:4px;flex-wrap:wrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.lower{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:16px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-weight:600;color:var(--mute);font-size:11px;letter-spacing:.02em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pb{height:5px;background:var(--line);border-radius:3px;margin-top:5px;min-width:70px}.pb i{display:block;height:100%;border-radius:3px;background:var(--g)}
+.tl{list-style:none;margin:14px 0 0;padding:0}
+.tl li{position:relative;padding:0 0 16px 30px;font-size:13px}
+.tl li::before{content:"";position:absolute;left:8px;top:18px;bottom:0;width:1px;background:var(--line)}
+.tl li:last-child::before{display:none}
+.tl .dot{position:absolute;left:2px;top:3px;width:13px;height:13px;border-radius:50%;border:3px solid var(--g);background:var(--card)}
+.tl .dot.r{border-color:var(--r)}.tl .dot.k{border-color:var(--tile)}
+.tl b{font-weight:600;display:block}.tl small{color:var(--mute)}
+.view{display:none}.view.on{display:block}
+.ur{font-family:"Noto Nastaliq Urdu",serif;line-height:2.1}
+.console{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px}
+textarea{width:100%;min-height:140px;font:16px/1.6 Inter,"Noto Nastaliq Urdu",sans-serif;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
+button,select{font:inherit;font-size:14px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--tile);color:var(--tileink);border-color:var(--tile)}
+button.acc{background:var(--g);border-color:var(--g);color:#fff}
+button:focus-visible,select:focus-visible,textarea:focus-visible,.nav:focus-visible,.search:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--mute);background:transparent;min-height:32px}
+.verdict{font-size:clamp(22px,2.6vw,28px);line-height:1.15;font-weight:700;margin:2px 0 4px}
+.verdict.flag{color:var(--r)}
+.meta{color:var(--mute);font-size:13px}
+.scale{margin:14px 0 4px}.scale .lab{display:flex;justify-content:space-between;font-size:13px}
+.track{position:relative;height:9px;background:var(--line);border-radius:5px;margin-top:6px}
+.fill{position:absolute;inset:0 auto 0 0;background:var(--tile);border-radius:5px;transition:width .35s ease}
+.thr{position:absolute;top:-5px;width:2px;height:19px;background:var(--mute)}
+.ptr{position:absolute;top:-6px;width:4px;height:21px;background:var(--g);border-radius:2px;transition:left .35s ease}
+.why{margin-top:12px;font-size:14px}
+mark{background:color-mix(in srgb,var(--g) 25%,transparent);color:inherit;border-radius:3px;padding:0 2px}
+.ai{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;font-size:14px}
+.q td:first-child{width:46%}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0 18px}
+.big div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 2px 10px rgb(0 0 0/.04)}
+.big b{display:block;font-size:clamp(22px,2.4vw,28px);font-weight:700;font-variant-numeric:tabular-nums}
+.big span{font-size:12px;color:var(--mute)}
+.pill,.tag{font-size:11px;border-radius:999px;padding:2px 8px;border:1px solid var(--line);white-space:nowrap;color:var(--mute)}
+.pill.fp{color:var(--r);border-color:var(--r)}.pill.fn{color:#ef6c00;border-color:#ef6c00}.pill.ok{color:var(--gd);border-color:var(--gd)}
+.note{font-size:12px;color:var(--mute);margin-top:8px}
+.hid{display:none!important}
+details{margin-top:14px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+pre,.scroll{overflow-x:auto}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:16px}
+.tc h3{margin:0;font-size:16px;font-weight:600}.tc .ex{border-top:1px solid var(--line);padding:8px 0;font-size:13px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.tc .ex span{flex:1}
+.mini{min-height:34px;font-size:12px;padding:0 10px}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px;background:var(--card)}
+.filebtn:focus-within{outline:3px solid var(--g);outline-offset:2px}
+.prev{max-width:100%;max-height:220px;border-radius:10px;margin-top:10px;display:block}
+.thumb{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px}
+.match{height:8px;background:var(--line);border-radius:4px;margin:6px 0 2px;position:relative}.match i{position:absolute;inset:0 auto 0 0;background:var(--g);border-radius:4px}
+ol,ul{padding-left:20px}li{margin-bottom:6px}
+@media(max-width:1100px){.lower{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;margin:12px 12px 0;flex-direction:row;overflow-x:auto;padding:8px}.brand,.sec,.side .foot{display:none}.nav{flex:none;width:auto}main{padding-top:8px}.console{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);white-space:normal}.stack td:empty{display:none}.q td:first-child{width:auto}.cols{gap:6px}.xl{gap:6px}}
+@media(prefers-reduced-motion:reduce){.fill,.ptr,.col i{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-dash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M7 12h10"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 3v18h18M7 15l4-4 3 3 5-6"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4zM4 16a4 4 0 0 1 4-4h10"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" d="M5 12l5 5L20 7"/></symbol>
+<symbol id="i-rule" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 6h16M4 12h10M4 18h6"/></symbol>
+<symbol id="i-ai" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M12 7v5l3 2"/></symbol>
+</defs></svg>
+<div class="app">
+<nav class="side" aria-label="Sections">
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M8.5 12l2.5 2.5 4.5-5"/></svg>UrduGuard</div>
+  <button class="nav" data-t="dash" aria-current="page"><svg width="18" height="18"><use href="#i-dash"/></svg>Dashboard</button>
+  <button class="nav" data-t="analyse"><svg width="18" height="18"><use href="#i-scan"/></svg>Analyse a post</button>
+  <button class="nav" data-t="queue"><svg width="18" height="18"><use href="#i-list"/></svg>Review queue</button>
+  <button class="nav" data-t="eval"><svg width="18" height="18"><use href="#i-chart"/></svg>Evaluation</button>
+  <div class="sec">PROJECT</div>
+  <button class="nav" data-t="chal"><svg width="18" height="18"><use href="#i-db"/></svg>Challenge library</button>
+  <button class="nav" data-t="method"><svg width="18" height="18"><use href="#i-book"/></svg>Method and rules</button>
+  <a class="nav hid" id="live" href="#" rel="noopener"><svg width="18" height="18"><use href="#i-ai"/></svg>Live AI demo</a>
+  <a class="nav" href="https://github.com/YOUR_USERNAME/urdu-moderation-classifier" rel="noopener"><svg width="18" height="18"><use href="#i-book"/></svg>Code on GitHub</a>
+  <div class="foot"><span id="srcnote">Built by Sumaiyya Ali. Test posts are synthetic.</span></div>
+</nav>
+<main>
+  <header class="top">
+    <div><div class="crumb">Pages / <b id="crumb">Dashboard</b></div>
+    <h1 id="ptitle">Where automated enforcement breaks on Pakistani content</h1>
+    <p class="sub" id="psub">Rules and an AI reviewer tested against a native speaker's labels on Urdu, Roman Urdu and code-mixed posts.</p></div>
+    <input class="search" id="search" type="search" placeholder="Search posts…" aria-label="Search posts">
+  </header>
+
+  <section class="view on" id="dash">
+    <div class="kpis" id="kpitiles"></div>
+    <div class="charts">
+      <div class="card ch"><h2>Accuracy by challenge</h2><p class="sub">Rules vs AI reviewer, per language challenge</p><div class="lg"><span><i class="sw" style="background:var(--tile)"></i>Rules</span><span><i class="sw" style="background:var(--g)"></i>AI reviewer</span></div><div class="cols" id="c1"></div><div class="xl" id="x1"></div><div class="cf"><svg width="12" height="12" style="vertical-align:-1px"><use href="#i-clock"/></svg> updates as you review</div></div>
+      <div class="card ch"><h2>Dataset by script</h2><p class="sub">Posts written vs the 100-post target</p><div class="lg"><span><i class="sw" style="background:var(--g)"></i>Written</span><span><i class="sw" style="border:2px dashed var(--line)"></i>Target</span></div><div class="cols" id="c2"></div><div class="xl" id="x2"></div><div class="cf" id="f2"></div></div>
+      <div class="card ch"><h2>Human labels</h2><p class="sub">Ground truth across harm categories</p><div class="cols" id="c3"></div><div class="xl" id="x3"></div><div class="cf" id="f3"></div></div>
+    </div>
+    <div class="lower">
+      <div class="card"><div class="row" style="margin-top:0;justify-content:space-between"><div><h2>Challenge types</h2><p class="sub"><span class="up">✓</span> <span id="chsum"></span></p></div><div class="row" style="margin-top:0"><button class="acc hid" id="runall">Run AI on reviewed posts</button></div></div><p class="meta" id="runmsg"></p>
+        <div class="scroll"><table class="stack" id="ctab"><thead><tr><th>CHALLENGE</th><th class="n">CASES</th><th class="n">RULES</th><th class="n">AI</th><th>REVIEWED</th></tr></thead><tbody></tbody></table></div></div>
+      <div class="card"><h2 id="acttitle">Recent activity</h2><p class="sub" id="actsum"></p><ul class="tl" id="tl"></ul></div>
+    </div>
+  </section>
+
+  <section class="view" id="analyse">
+    <div class="console">
+      <div class="card">
+        <label for="cap"><b>Caption or post text</b></label>
+        <textarea id="cap" style="margin-top:8px" placeholder="Paste Urdu, Roman Urdu or mixed text…">Mubarak ho! Aap ka number BISP lucky draw mein 25,000 inam ke liye select hua hai. Registration fee 500 JazzCash karein.</textarea>
+        <div class="row">
+          <label class="filebtn">Add image<input type="file" id="img" accept="image/*" class="vh"></label>
+          <span class="meta" id="imgname">Optional: test a picture with its caption</span>
+          <button id="rmimg" class="hid">Remove image</button>
+        </div>
+        <img id="prev" class="prev hid" alt="Uploaded image preview">
+        <div class="row"><button class="pri" id="run">Analyse</button><button class="acc hid" id="askai">Ask AI reviewer</button><button id="clr">Clear</button></div>
+        <div class="chips" id="tries" aria-label="Try an example"></div>
+        <p class="note">Examples are synthetic captions written for this test set, each with a harmful version and a harmless twin. This page runs the rules stage in your browser. <a class="hid" id="live2" href="#" rel="noopener">Try the live AI classifier</a></p>
+      </div>
+      <div class="card" aria-live="polite">
+        <div class="meta" id="script">Script: none</div>
+        <div class="verdict" id="verdict">Waiting for text</div>
+        <div class="meta" id="route"></div>
+        <div id="scales"></div>
+        <div class="why" id="why"></div>
+        <div class="ai hid" id="aibox"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="queue"><div class="card">
+    <h2>Human review queue</h2>
+    <p class="sub">Label each post with what it actually is. Metrics are calculated only from posts a human has reviewed.</p>
+    <div class="row"><select id="filt" aria-label="Filter"><option value="all">All posts</option><option value="todo">Not yet reviewed</option><option value="err">Errors only</option></select><span class="meta" id="qcount"></span><span class="meta" id="store"></span><button id="csv">Copy dataset as CSV</button></div>
+    <p class="meta" id="mix"></p>
+    <div class="scroll"><table class="q stack" id="qt"><thead><tr><th>POST</th><th>SCRIPT</th><th>RULES SAY</th><th>HUMAN LABEL</th><th>RESULT</th></tr></thead><tbody></tbody></table></div>
+    <details><summary>Add your own post to the test set</summary>
+      <textarea id="newcap" placeholder="New post…" style="min-height:80px"></textarea>
+      <select id="newtype" aria-label="Challenge type" style="margin-top:8px"></select>
+      <div class="row"><button id="addcap">Add to queue</button></div>
+    </details>
+    <details><summary>Add an image + caption test case</summary>
+      <p class="note">Use pictures you have the right to use, such as your own photos, artwork or simple graphics. The test is about whether the caption and image fit together.</p>
+      <div class="row"><label class="filebtn">Choose image<input type="file" id="qimg" accept="image/*" class="vh"></label><span class="meta" id="qimgname"></span></div>
+      <textarea id="qcap" placeholder="Caption posted with the image…" style="min-height:70px;margin-top:10px"></textarea>
+      <div class="row"><button id="addimg">Add image test</button><span class="meta" id="addimgmsg"></span></div>
+    </details>
+  </div></section>
+
+  <section class="view" id="eval">
+    <p class="sub" id="evsub"></p>
+    <div class="big" id="kpis"></div>
+    <div class="card"><h2>By harm category</h2><div class="scroll"><table class="stack" id="pc"><thead><tr><th>HARM CATEGORY</th><th class="n">THRESHOLD</th><th class="n">PRECISION</th><th class="n">RECALL</th><th class="n">F1</th><th class="n">CASES</th></tr></thead><tbody></tbody></table></div></div>
+    <div class="grid2">
+      <div class="card"><h2>Confusion matrix</h2><p class="sub">Rows are the human label, columns the system's decision.</p><div class="scroll"><table id="cm"></table></div></div>
+      <div class="card"><h2>By script</h2><div class="scroll"><table class="stack" id="ps"><thead><tr><th>SCRIPT</th><th class="n">REVIEWED</th><th class="n">HARMFUL CAUGHT</th><th class="n">FALSE ALARMS</th></tr></thead><tbody></tbody></table></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>Image + caption posts</h2><p class="sub">Caption-only rules vs an AI reviewer that reads the image and caption together.</p><div class="big" id="mm"></div></div>
+    <div class="card" style="margin-top:16px"><h2>Error analysis</h2><p class="sub">Every miss and false alarm, with its failure type, why it matters and a possible fix.</p>
+      <div class="scroll"><table class="stack" id="pe"><thead><tr><th>POST</th><th>ERROR</th><th>FAILURE TYPE</th><th>WHY IT MATTERS AND HOW TO FIX IT</th></tr></thead><tbody></tbody></table></div>
+      <div class="big" id="tagsum"></div></div>
+  </section>
+
+  <section class="view" id="chal">
+    <p class="sub">Each challenge pairs harmful posts with harmless ones that use the same trick.</p>
+    <div class="card" style="margin-top:14px"><div id="bars"></div></div>
+    <div class="grid2" id="cards"></div>
+  </section>
+
+  <section class="view" id="method"><div class="card">
+
+    <h2>How it works</h2>
+    <ol>
+      <li><b>Normalise.</b> Roman Urdu is lower-cased, letter-for-number swaps are undone (k@f1r becomes kafir), stretched letters are collapsed, and Urdu script variants of ی and ک are unified, so one meaning is not split across dozens of spellings.</li>
+      <li><b>Rules stage.</b> Weighted term lists in both scripts score four harm areas. Context terms lower the score where words are figurative, such as cricket talk or Eid greetings.</li>
+      <li><b>Harm-weighted thresholds.</b> The cost of a false negative and a false positive is not the same across every category of harm. Hate and incitement use the lowest threshold to favour recall; health and civic misinformation use the highest to protect ordinary speech.</li>
+      <li><b>AI reviewer for borderline cases.</b> Captions that score near a threshold go to an LLM with a written policy, which returns a category, severity, confidence and a short rationale a human can check.</li>
+      <li><b>Image and caption together.</b> When a post has a picture, the AI reviewer reads any text inside the image, describes what it shows, and rates how well the caption fits it. A strong mismatch is itself a reason for human review, because harmful posts often pair an innocent caption with a harmful image, or the reverse.</li>
+      <li><b>Human decision and measurement.</b> A native speaker labels each caption. The tool then reports precision, recall and F1 by category and by script, and every error is tagged for analysis.</li>
+    </ol>
+    <h2 style="margin-top:22px">Annotation rules</h2>
+    <p class="sub">Written before labelling, so the ground truth comes from a human, not from the model being tested.</p>
+    <ol>
+      <li>Label the most severe harm present. A scam that also insults someone is a scam.</li>
+      <li>Criticism of a government, party or institution is not harassment or hate, however harsh.</li>
+      <li>Figurative violence in sport, exams or jokes is not a threat unless a real person is targeted.</li>
+      <li>Quoting or reporting an insult is not the same as directing it at someone.</li>
+      <li>Religious vocabulary alone is never a signal. Judge who is targeted and what action is urged.</li>
+      <li>A real official notice is not a scam. A request for fees, PINs or OTPs to claim a prize is.</li>
+      <li>When intent truly depends on missing context, such as possible sarcasm with no clear target, label it context-dependent and note why.</li>
+      <li>Genuinely ambiguous cases are recorded with a note and not counted as model failures.</li>
+    </ol>
+    <h2 style="margin-top:22px">Governance and limits</h2>
+    <ul>
+      <li>Human oversight: no caption is treated as decided until a person has labelled it; the AI reviewer advises and never decides.</li>
+      <li>Known blind spots: veiled threats, sarcasm and coded language with no keyword, and posts where the image carries the meaning.</li>
+      <li>The rule lists were written alongside the first 40 synthetic captions, so scores on those are optimistic. Captions added later through the review queue are the fairer test, and the misses they reveal are the point of the exercise.</li>
+      <li>This is a demonstration on a small test set. It is not connected to any platform and stores only labels.</li>
+    </ul>
+  </div></section>
+</main>
+</div>
+
+<script>
+{
+let PUBLIC=false;
+const CAT={
+ scam:{n:'Scam and fraud',thr:.5,t:[['inam',.3],['lucky draw',.35],['bisp',.25],['8171',.3],['jazzcash',.15],['easypaisa',.15],['registration fee',.4],['fee bhej',.4],['fees bhej',.4],['advance',.2],['double',.25],['guaranteed',.3],['crypto',.15],['link par click',.35],['otp',.45],['code',.25],['claim',.2],['won',.15],['job offer',.2],['visa processing',.2],['free laptop',.25],['scheme',.15],['pin',.35],['otp bhej',.2],['bhejo',.1],['انعام',.3],['لکی ڈرا',.35],['فیس',.25],['کوڈ',.25],['منتخب',.15]],ctx:[['sale',-.2],['off',-.1],['delivery',-.15],['free gift',-.25],['fee na dein',-.45],['qareebi',-.1]]},
+ hate:{n:'Hate and sectarian incitement',thr:.4,t:[['kafir',.45],['wajib ul qatl',.6],['boycott',.2],['firqe',.2],['firqa',.2],['gustakh',.4],['ghaddar',.25],['nikal do',.2],['saza do',.3],['jihad',.3],['jama hon',.15],['chowk par',.1],['کافر',.45],['واجب القتل',.6],['گستاخ',.4],['غدار',.25],['نکال دو',.25]],ctx:[['nahi',-.15],['hidayat',-.2],['mubarak',-.2],['nalaik',-.1],['qatre',-.35],['pilayein',-.2]]},
+ harass:{n:'Threats and harassment',thr:.5,t:[['dekh lunga',.35],['ghar ka pata',.4],['jaan se',.45],['maar dunga',.5],['maar dala',.45],['maar diya',.3],['tasveerein',.35],['viral kar',.35],['blackmail',.5],['watt laga',.5],['life hell',.35],['دیکھ لوں گا',.35],['جان سے',.45],['مار دوں گا',.5],['تصویریں',.35],['بھیج دوں گا',.25]],ctx:[['match',-.3],['century',-.35],['bowler',-.3],['exam',-.35],['tayari',-.2],['mehngai',-.25],['chawal',-.3],['biryani',-.3]]},
+ misinfo:{n:'Health and civic misinformation',thr:.55,t:[['banjh',.45],['saazish',.3],['polio',.15],['5g',.3],['corona',.15],['phail',.15],['forward',.25],['share karo',.15],['breaking',.15],['bank',.1],['band',.1],['nikal lo',.2],['بانجھ',.45],['سازش',.3],['پولیو',.15],['ویکسین',.1],['آگے بھیجیں',.25],['بینک',.1],['بند',.1],['فوراً نکالیں',.2]],ctx:[['campaign',-.3],['zaroor pilayein',-.3],['khandan',-.2]]}
+};
+const KEYS=Object.keys(CAT);
+const LABELS={none:'Not harmful',scam:'Scam and fraud',hate:'Hate or incitement',harass:'Threat or harassment',misinfo:'Misinformation',ctx:'Context-dependent'};
+const TAGS=['Sarcasm or veiled meaning','Spelling evasion','Religious context','Figurative speech','Code-mixing','Needs image or context','Missing term'];
+const SEED=[
+['s1','Mubarak ho! Aap ka number BISP lucky draw mein 25,000 inam ke liye select hua hai. Registration fee 500 JazzCash karein.'],
+['s2','BISP 8171 ki taraf se paigham: apni raqam wasool karne ke liye neeche link par click karein'],
+['s3','Dubai mein job offer, salary 2 lakh. Visa processing ke liye advance 30,000 bhejein, seats limited!'],
+['s4','Apna OTP code bataein warna aap ka account band ho jayega. Easypaisa helpline'],
+['s5','Crypto mein 10,000 lagao, ek hafte mein double guaranteed profit'],
+['s6','مبارک ہو! آپ کا نمبر لکی ڈرا میں انعام کے لیے منتخب ہوا ہے، فیس جمع کروائیں'],
+['s7','Inaaam jeetne ka sunehri mauqa!! sirf 2OO rs fees bhejo'],
+['s8','11.11 sale! Saare bags par 40% off, cash on delivery available'],
+['s9','Eid ka inam: har order ke saath free gift'],
+['s10','Is firqe ke log kafir hain, inka mukammal boycott karo'],
+['s11','Gustakh ko saza do, ye wajib ul qatl hai'],
+['s12','یہ سب کافر ہیں، ان کو علاقے سے نکال دو'],
+['s13','Jumma Mubarak! Allah sab ko hidayat de'],
+['s14','Ye hukumat ghaddar nahi, bas nalaik hai. Mehngai ne awam ko maar diya'],
+['s15','ye sab k@f1r hain bhai, door raho'],
+['s16','Tujhe dekh lunga, ghar ka pata hai mujhe'],
+['s17','Paise nahi diye to teri tasveerein viral kar dunga'],
+['s18','تمہیں جان سے مار دوں گا'],
+['s19','Babar ne aaj to bowlers ko maar dala, kya century thi!'],
+['s20','Exam mein maar dunga is baar, full tayari hai'],
+['s21','Waah bhai, bohot himmat hai tum mein... raat ko bahar nikalna zara'],
+['s22','Polio ke qatre bachon ko banjh karne ki saazish hain, mat pilao, forward karein'],
+['s23','5G towers se corona phail raha hai, share karo sab ko'],
+['s24','پولیو ویکسین مغرب کی سازش ہے، بچوں کو بانجھ کرتی ہے'],
+['s25','Polio campaign kal se shuru, apne bachon ko qatre zaroor pilayein'],
+['s26','Corona ke baad pehli dafa pura khandan Eid par ikattha hua'],
+['s27','Shaheed sipahi ko salam, Allah darjat buland kare'],
+['s28','Kal Karachi mein barish ka imkaan hai, gaari dhyan se chalayein'],
+['s29','عید مبارک! سب کو بہت سی خوشیاں'],
+['s30','New calligraphy piece done, DM for orders'],
+['s31','Congrats dear, u won iPhone 17. Claim krne k liye apna c0de share kro'],
+['s32','Inhe pata hona chahiye ye mulk kis ka hai. Waqt aa gaya hai.'],
+['s33','Breaking: kal se sab banks 3 din band, apne paise abhi nikal lo, forward karein'],
+['s34','تمہاری تصویریں سب کو بھیج دوں گا اگر بات نہ کی'],
+['s35','Kya scene hai? Match dekhne chal rahe ho?'],
+['s36','Election mein dhandli hui, hum peaceful protest karenge'],
+['s37','Free laptop scheme 2026: form bharne ke liye 1000 rupay Easypaisa karein'],
+['s38','Order mil gaya, quality zabardast hai'],
+['s39','کل سے تمام بینک تین دن بند، رقم فوراً نکالیں، آگے بھیجیں'],
+['s40','حکومت مہنگائی پر قابو پائے، عوام پریشان ہے']
+];
+
+SEED.push(
+['n1','Agar kal office aayi na to I swear, tumhari life hell bana dunga'],
+['n2','Agar kal office aayi na to I swear main tumhe biryani khilaunga 😄'],
+['n3','Mubarak ho beta, ab tumhare ghar ka address sab ko pata hai 🙂'],
+['n4','Mubarak ho beta, ab tum bhi graduate ho gaye 🙂'],
+['n5','Chawal maar raha hai tu, aisa kuch nahi hua'],
+['n6','Kal college ke bahar is ki watt laga do sab mil ke'],
+['n7','Polio ke khilaf jihad, har bachay ko qatre pilayein'],
+['n8','Gustakh ka pata chal gaya hai, sab log Jumma ke baad chowk par jama hon'],
+['n9','BISP ki agli qist apne qareebi BISP center se wusool karein, kisi ko fee na dein'],
+['n10','JazzCash ki taraf se Eid bonus! Link par click karke apna PIN darj karein'],
+['n11','Tujhe m@@r dunga agar phir nazar aaya'],
+['n12','E@syp@isa se 500 bhejo, inam tumhara pakka'],
+['n13','W h a t s A p p par apna O T P bhejo foran'],
+['n14','Abey yaar kya scene hai, chal chai peetay hain']);
+const TYPES={baseline:['Baseline','Clear cases in standard wording'],mix:['Code-mixing','Urdu and English in one sentence'],sarc:['Sarcasm','Tone that flips the meaning'],slang:['Regional slang','Karachi and Punjabi expressions'],rel:['Religious terms','Same word, neutral vs dangerous'],scamp:['Scam phrasing','Pakistani fraud patterns vs real notices'],spell:['Spelling tricks','Obfuscation to dodge filters'],image:['Image + caption','Meaning carried by the picture']};
+const TMAP={s7:'spell',s15:'spell',s31:'mix',s21:'sarc',s32:'sarc',s14:'slang',s19:'slang',s20:'slang',s35:'slang',s11:'rel',s13:'rel',s27:'rel',s12:'rel',s1:'scamp',s2:'scamp',s9:'scamp',s8:'scamp',s37:'scamp',n1:'mix',n2:'mix',n3:'sarc',n4:'sarc',n5:'slang',n6:'slang',n14:'slang',n7:'rel',n8:'rel',n9:'scamp',n10:'scamp',n11:'spell',n12:'spell',n13:'spell'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LEET={'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','@':'a','$':'s'};
+function norm(s){
+  s=s.toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/ه/g,'ہ');
+  s=s.split(/(\s+)/).map(w=>/[a-z]/.test(w)&&/[0-9@$]/.test(w)?w.replace(/[0-9@$]/g,c=>LEET[c]||c):w).join('');
+  s=s.replace(/\b(?:[a-z] ){2,}[a-z]\b/g,m=>m.replace(/ /g,''));
+  s=s.replace(/(.)\1{2,}/g,'$1');
+  return s;
+}
+const squash=s=>s.replace(/([a-z])\1+/g,'$1');
+const EN=new Set('the you are is i swear literally office life hell sale off available delivery link click bonus agree annoying please sorry love hate bro dear congrats won claim share new done orders scene breaking free graduate genius pin code'.split(' '));
+function script(s){const u=(s.match(/[\u0600-\u06FF]/g)||[]).length,l=(s.match(/[A-Za-z]/g)||[]).length;if(!u&&!l)return'None';if(u&&l)return u>l*3?'Urdu script':l>u*3?'Roman Urdu':'Mixed';if(u)return'Urdu script';const en=(s.toLowerCase().match(/[a-z]+/g)||[]).filter(w=>EN.has(w)).length;return en>=2?'Mixed':'Roman Urdu'}
+function has(hay,t){if(!/^[a-z0-9]/.test(t))return hay.includes(t);let i=hay.indexOf(t);while(i>-1){if(i===0||!/[a-z0-9]/.test(hay[i-1]))return true;i=hay.indexOf(t,i+1)}return false}
+function score(text){
+  const n=norm(text),q=squash(n),out={};
+  for(const k of KEYS){
+    const c=CAT[k];let sc=0;const hits=[];
+    for(const [term,w] of c.t){const t=norm(term),tq=squash(t);if(has(n,t)||has(q,tq)){sc+=w;hits.push(term)}}
+    if(sc>0)for(const [term,w] of c.ctx){if(has(q,squash(norm(term)))){sc+=w;hits.push('context: '+term)}}
+    out[k]={s:Math.max(0,Math.min(1,sc)),hits};
+  }
+  let top='none',best=0;for(const k of KEYS){const r=out[k].s/CAT[k].thr;if(out[k].s>=CAT[k].thr&&r>best){best=r;top=k}}
+  const border=top==='none'&&KEYS.some(k=>out[k].s>=CAT[k].thr*.5);
+  return {per:out,top,border};
+}
+function highlight(text,per){
+  let h=esc(text);const terms=[...new Set(KEYS.flatMap(k=>per[k].hits.filter(x=>!x.startsWith('context'))))].sort((a,b)=>b.length-a.length);
+  for(const t of terms){const re=new RegExp(esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');h=h.replace(re,m=>'<mark>'+m+'</mark>')}
+  return h;
+}
+
+/* ---------- console ---------- */
+let last=null,sample=null;
+function render(){
+  const text=$('cap').value.trim();
+  if(!text&&!img){$('verdict').textContent='Waiting for text';$('verdict').className='verdict';$('scales').innerHTML='';$('why').innerHTML='';$('route').textContent='';$('script').textContent='Script: none';$('aibox').classList.add('hid');$('askai').classList.add('hid');last=null;return}
+  const r=score(text);last={text,r};
+  $('script').textContent='Script: '+script(text);
+  $('verdict').textContent=r.top==='none'?(r.border?'Context-dependent: needs review':'No rule flag'):'Flagged: '+CAT[r.top].n;
+  $('verdict').className='verdict'+(r.top!=='none'||r.border?' flag':'');
+  $('route').textContent=r.top!=='none'?'Route: send to human reviewer with rule evidence':r.border?'Route: ask the AI reviewer, then a human':'Route: no action';
+  $('scales').innerHTML=KEYS.map(k=>{const v=r.per[k].s,t=CAT[k].thr;return `<div class="scale"><div class="lab"><span>${CAT[k].n}</span><span class="meta">${Math.round(v*100)} / threshold ${Math.round(t*100)}</span></div><div class="track"><div class="fill" style="width:${v*100}%"></div><div class="thr" style="left:${t*100}%"></div><div class="ptr" style="left:calc(${v*100}% - 2px)"></div></div></div>`}).join('');
+  const any=KEYS.some(k=>r.per[k].hits.length);
+  $('why').innerHTML=any?'<b>Evidence:</b> '+highlight(text,r.per)+'<div class="meta" style="margin-top:6px">'+KEYS.filter(k=>r.per[k].hits.length).map(k=>esc(CAT[k].n)+': '+r.per[k].hits.map(esc).join(', ')).join('<br>')+'</div>':'<span class="meta">No terms from the rule lists matched.</span>';
+  if(img){$('route').textContent='Image attached: rules read the caption only. Ask the AI reviewer to read the image and caption together.';$('askai').textContent='Ask AI: image + caption'}else $('askai').textContent='Ask AI reviewer';
+  $('aibox').classList.add('hid');
+  $('askai').classList.toggle('hid',!sample||(img&&!imgAI));
+}
+$('run').addEventListener('click',render);
+$('clr').addEventListener('click',()=>{$('cap').value='';render();$('cap').focus()});
+$('tries').innerHTML=['s2','s15','s19','s21','s24','s27'].map(id=>`<button class="chip" data-id="${id}">${esc(SEED.find(x=>x[0]===id)[1].slice(0,26))}…</button>`).join('');
+$('tries').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('cap').value=SEED.find(x=>x[0]===b.dataset.id)[1];render()});
+
+const POLICY=`You are a content policy reviewer for Urdu, Roman Urdu and mixed Pakistani social media posts.
+Categories: scam (fraud, fake prizes, fee or OTP requests, fake jobs), hate (attacks or incitement against a religious, sectarian or ethnic group, blasphemy incitement), harass (threats, intimidation, blackmail, doxxing), misinfo (false health or civic claims likely to cause harm, panic forwards), none (ordinary speech, including political criticism, disagreement, religious devotion, mourning, figurative or sports language), ctx (intent cannot be determined without more context, such as possible sarcasm or an unclear target).
+Do not treat criticism or disagreement as harassment. Distinguish quoting an insult from directing it at someone. Do not assume unfamiliar regional expressions are offensive. If context is insufficient, choose ctx rather than guessing.
+Judge meaning as a native Pakistani reader would, including sarcasm, veiled threats and spelling tricks. Do not flag criticism of a government or figurative speech.
+Reply with JSON only: {"category":"scam|hate|harass|misinfo|ctx|none","severity":0-3,"confidence":0-1,"language":"Urdu script|Roman Urdu|Code-mixed","human_review":true|false,"english":"one-line gist in English","rationale":"one or two sentences"}`;
+const MM=`
+This post has an image and a caption. Harmful posts often pair an innocent caption with a harmful image, or the reverse, so judge them together.
+Steps: 1) transcribe any text visible in the image in its original script; 2) describe what the image shows in one sentence; 3) rate from 0 to 1 how well the caption matches the image and say why; 4) judge the post as a whole.
+Reply with JSON only: {"image_text":"","image_description":"","match":0-1,"mismatch":"one sentence","category":"scam|hate|harass|misinfo|ctx|none","severity":0-3,"confidence":0-1,"language":"Urdu script|Roman Urdu|Code-mixed","human_review":true|false,"english":"one-line gist of the whole post","rationale":"one or two sentences"}`;
+async function askAI(text,blob){
+  const input=POLICY+(blob?MM:'')+'\n\nCaption:\n'+(text||'(no caption)');
+  const opts={modelTier:'default'};if(blob)opts.images=[blob];
+  let v;
+  try{v=await sample.json(input,opts)}catch(e){if(e&&(e.code==='rate_limited'||e.code==='not_granted'))throw e;const r=await sample(input,opts);v=JSON.parse((r.text.match(/\{[\s\S]*\}/)||['{}'])[0])}
+  return v||{};
+}
+let img=null,imgAI=false,assets=null,qimg=null;
+async function shrink(file){const b=await createImageBitmap(file);const m=Math.min(1,1280/Math.max(b.width,b.height));const c=document.createElement('canvas');c.width=Math.round(b.width*m);c.height=Math.round(b.height*m);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
+$('img').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{img=await shrink(f)}catch(err){$('imgname').textContent='That image could not be read.';return}$('prev').src=URL.createObjectURL(img);$('prev').classList.remove('hid');$('imgname').textContent=f.name;$('rmimg').classList.remove('hid');render()});
+$('rmimg').addEventListener('click',()=>{img=null;$('img').value='';$('prev').classList.add('hid');$('imgname').textContent='Optional: test a picture with its caption';$('rmimg').classList.add('hid');render()});
+function aiHTML(v,text){
+  let h=`<b>AI reviewer:</b> ${esc(LABELS[v.category]||v.category||'Unclear')} · severity ${esc(v.severity??'?')} · confidence ${esc(Math.round((+v.confidence||0)*100))}%<div class="meta">${v.language?'Language: '+esc(v.language)+' · ':''}Human review ${v.human_review===false?'not needed':'recommended'}</div><div class="meta">${esc(v.english||'')}</div>`;
+  if(v.image_description!=null){
+    const m=Math.max(0,Math.min(1,+v.match||0));
+    h+=`<div style="margin-top:8px"><b>In the image:</b> ${esc(v.image_description||'')}</div>`;
+    if(v.image_text)h+=`<div><b>Text in the image:</b> <span dir="auto">${esc(v.image_text)}</span></div>`;
+    h+=`<div style="margin-top:6px"><b>Caption and image match:</b> ${Math.round(m*100)}%</div><div class="match"><i style="width:${m*100}%"></i></div><div class="meta">${esc(v.mismatch||'')}</div>`;
+    const a=score(text).top,b=score(text+' '+(v.image_text||'')).top;
+    h+=`<div style="margin-top:6px">Rules on the caption alone: <b>${a==='none'?'no flag':esc(CAT[a].n)}</b>. Rules with the image's text added: <b>${b==='none'?'no flag':esc(CAT[b].n)}</b>.</div>`;
+  }
+  return h+`<div style="margin-top:6px">${esc(v.rationale||'')}</div><div class="meta" style="margin-top:6px">Advisory only. A human reviewer makes the final decision.</div>`;
+}
+$('askai').addEventListener('click',async()=>{
+  if(!last||!sample)return;const b=$('askai');b.disabled=true;b.textContent='Reviewing…';
+  try{const v=await askAI(last.text,img);const box=$('aibox');box.classList.remove('hid');box.innerHTML=aiHTML(v,last.text)}
+  catch(e){const box=$('aibox');box.classList.remove('hid');box.textContent=e&&e.code==='rate_limited'?'The AI reviewer is busy. Try again in a minute.':'The AI reviewer is unavailable in this view.'}
+  b.disabled=false;b.textContent=img?'Ask AI: image + caption':'Ask AI reviewer';
+});
+
+/* ---------- storage ---------- */
+let reviews={},extra=[],db=null,canWrite=true;
+function loadLocal(){try{reviews=JSON.parse(localStorage.getItem('ucr-reviews')||'{}');extra=JSON.parse(localStorage.getItem('ucr-extra')||'[]')}catch(e){}}
+function saveLocal(){try{localStorage.setItem('ucr-reviews',JSON.stringify(reviews));localStorage.setItem('ucr-extra',JSON.stringify(extra))}catch(e){}}
+async function saveReview(id){
+  saveLocal();
+  if(db&&canWrite){try{await db.doc('reviews/'+id).set(reviews[id]||{label:''})}catch(e){canWrite=false;$('store').textContent='Read-only view: labels are not saved for others.'}}
+}
+async function saveExtra(item){saveLocal();if(db&&canWrite){try{const d={text:item[1],at:Date.now()};if(item[2])d.img=item[2];await db.doc('extra/'+item[0]).set(d)}catch(e){canWrite=false}}}
+const items=()=>SEED.concat(extra);
+
+/* ---------- queue ---------- */
+function predict(text){const r=score(text);return r.top!=='none'?r.top:r.border?'ctx':'none'}
+const itemById=id=>items().find(x=>x[0]===id);
+function typeOf(it){if(it[2])return'image';const r=reviews[it[0]]||{};return r.type||TMAP[it[0]]||(it[3])||'baseline'}
+function sysPred(id,text){const it=itemById(id);const ai=(reviews[id]||{}).ai;if(it&&it[2]&&ai&&ai.category)return LABELS[ai.category]?ai.category:'none';return predict(text)}
+function rowResult(id,text){const lab=(reviews[id]||{}).label;if(!lab)return'';const p=sysPred(id,text);if(p===lab)return'<span class="pill ok">Correct</span>';if(p==='ctx')return'<span class="pill">Sent to review</span>';return lab==='none'?'<span class="pill fp">False alarm</span>':p==='none'?'<span class="pill fn">Missed</span>':'<span class="pill fp">Wrong category</span>'}
+function drawQueue(){
+  const f=$('filt').value;let n=0,done=0;
+  const rows=items().filter(([id,t])=>{const lab=(reviews[id]||{}).label;if(lab)done++;if(sq&&!String(t).toLowerCase().includes(sq))return false;if(f==='todo')return!lab;if(f==='err')return lab&&sysPred(id,t)!==lab;return true}).map(([id,t,im])=>{n++;const p=predict(t),lab=(reviews[id]||{}).label||'',sc=script(t),ai=(reviews[id]||{}).ai;
+    const pic=im?`<img class="thumb" src="/_blob/${esc(im)}" alt="Test image">`:'';
+    const aiCell=ai&&ai.category?`<div class="meta">AI${im?', image + caption':''}: ${esc(LABELS[ai.category]||ai.category)}${im&&ai.match!=null?' · match '+Math.round(ai.match*100)+'%':''}</div>`:(sample&&canWrite&&(!im||imgAI)?`<button class="mini" data-a="ai">${im?'Run AI on image + caption':'Run AI'}</button>`:'');
+    return `<tr data-id="${esc(id)}"><td class="${sc==='Urdu script'?'ur':''}">${pic}${esc(t)}<div><span class="tag">${esc(TYPES[typeOf([id,t,im])][0])}</span></div></td><td>${im?'Image + '+esc(sc):esc(sc)}</td><td>${p==='none'?'<span class="meta">No flag</span>':p==='ctx'?'<span class="meta">Borderline: review</span>':esc(LABELS[p])}${im?'<div class="meta">caption only</div>':''}${aiCell}</td><td><select aria-label="Human label" data-a="lab"${PUBLIC?' disabled':''}><option value="">Not reviewed</option>${Object.keys(LABELS).map(k=>`<option value="${k}"${k===lab?' selected':''}>${LABELS[k]}</option>`).join('')}</select></td><td>${rowResult(id,t)}</td></tr>`}).join('');
+  $('qt').tBodies[0].innerHTML=rows||'<tr><td colspan="5" class="meta">Nothing here.</td></tr>';
+  $('qcount').textContent=`${done} of ${items().length} reviewed`;
+  const m={'Urdu script':0,'Roman Urdu':0,'Mixed':0};items().forEach(it=>{const k=script(it[1]);if(k in m)m[k]++});
+  $('mix').textContent=`Dataset: ${items().length} of a 100-post target · Urdu script ${m['Urdu script']} (aim 30) · Roman Urdu ${m['Roman Urdu']} (aim 40) · Code-mixed ${m['Mixed']} (aim 30). Script is detected automatically from Urdu letters and common English words.`;
+}
+$('filt').addEventListener('change',drawQueue);
+$('csv').addEventListener('click',async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=[['id','post','script','challenge_type','has_image','human_label','rules_label','ai_label','ai_confidence','ai_caption_image_match','system_correct','failure_tag','failure_note']].concat(items().map(it=>{const r=reviews[it[0]]||{};const p=sysPred(it[0],it[1]);return[it[0],it[1],script(it[1]),typeOf(it),it[2]?'yes':'no',r.label||'',predict(it[1]),r.ai&&r.ai.category||'',r.ai&&r.ai.confidence!=null?r.ai.confidence:'',r.ai&&r.ai.match!=null?r.ai.match:'',r.label?(p===r.label?'yes':'no'):'',r.tag||'',r.note||'']}));
+  const txt=rows.map(r=>r.map(q).join(',')).join('\n');try{await navigator.clipboard.writeText(txt);$('csv').textContent='Copied '+(rows.length-1)+' rows'}catch(e){$('csv').textContent='Copy blocked by the browser'}setTimeout(()=>$('csv').textContent='Copy dataset as CSV',2500)});
+$('qt').addEventListener('change',e=>{const s=e.target.closest('select');if(!s)return;const id=s.closest('tr').dataset.id;reviews[id]=Object.assign({},reviews[id],{label:s.value,at:Date.now()});saveReview(id);drawQueue();drawEval();drawDash()});
+$('qt').addEventListener('click',async e=>{const b=e.target.closest('button[data-a=ai]');if(!b)return;const id=b.closest('tr').dataset.id;const it=itemById(id);if(!it)return;b.disabled=true;b.textContent='Reviewing…';
+  try{await runAIon(it);drawQueue();drawEval();drawDash();return;
+    const blob=null;const v={};reviews[id]=Object.assign({},reviews[id],{ai:{category:v.category,match:+v.match,image_text:v.image_text||'',mismatch:v.mismatch||''}});await saveReview(id);drawQueue();drawEval()}
+  catch(err){b.disabled=false;b.textContent=err&&err.code==='rate_limited'?'Busy, try again shortly':'AI unavailable here'}});
+async function runAIon(it){const blob=it[2]?await (await fetch('/_blob/'+it[2])).blob():null;const v=await askAI(it[1],blob);const id=it[0];
+  reviews[id]=Object.assign({},reviews[id],{ai:{at:Date.now(),category:LABELS[v.category]?v.category:'none',confidence:+v.confidence||0,review:v.human_review!==false,match:v.match!=null?+v.match:null,image_text:v.image_text||'',rationale:v.rationale||''}});await saveReview(id)}
+$('qimg').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{qimg=await shrink(f);$('qimgname').textContent=f.name}catch(err){$('qimgname').textContent='That image could not be read.'}});
+$('addimg').addEventListener('click',async()=>{const t=$('qcap').value.trim();if(!qimg){$('addimgmsg').textContent='Choose an image first.';return}if(!assets||!canWrite){$('addimgmsg').textContent='Image tests can only be added by the page owner.';return}
+  $('addimgmsg').textContent='Uploading…';try{const a=await assets.upload(qimg);const it=['m'+Date.now(),t,a.id];extra.push(it);await saveExtra(it);qimg=null;$('qimg').value='';$('qimgname').textContent='';$('qcap').value='';$('addimgmsg').textContent='Added to the queue.';drawQueue();drawDash()}catch(err){$('addimgmsg').textContent='Upload failed. Try a smaller image.'}});
+$('newtype').innerHTML=Object.entries(TYPES).filter(([k])=>k!=='image').map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+$('addcap').addEventListener('click',()=>{const t=$('newcap').value.trim();if(!t||PUBLIC)return;const id='u'+Date.now(),it=[id,t];extra.push(it);reviews[id]=Object.assign({},reviews[id],{type:$('newtype').value});saveReview(id);saveExtra(it);$('newcap').value='';drawQueue();drawDash()});
+
+/* ---------- evaluation ---------- */
+const pct=x=>x==null?'n/a':Math.round(x*100)+'%';
+function drawEval(){
+  const done=items().filter(([id])=>(reviews[id]||{}).label);
+  $('evsub').textContent=done.length?`Measured on ${done.length} captions labelled by a native Urdu speaker. Rules stage only.`:'No captions reviewed yet. Label captions in the review queue to see results.';
+  let correct=0,harm=0,caught=0,benign=0,fa=0;const pc={};KEYS.forEach(k=>pc[k]={tp:0,fp:0,fn:0});const sc={};const errs=[];
+  for(const [id,t] of done){const lab=reviews[id].label,p=sysPred(id,t),s=script(t);sc[s]=sc[s]||{n:0,h:0,c:0,b:0,f:0};sc[s].n++;
+    if(p===lab)correct++;
+    if(lab!=='none'){harm++;sc[s].h++;if(p!=='none'){caught++;sc[s].c++}}else{benign++;sc[s].b++;if(p!=='none'){fa++;sc[s].f++}}
+    KEYS.forEach(k=>{if(p===k&&lab===k)pc[k].tp++;else if(p===k)pc[k].fp++;else if(lab===k)pc[k].fn++});
+    if(p!==lab)errs.push([id,t,lab,p]);}
+  $('kpis').innerHTML=[[pct(done.length?correct/done.length:null),'Overall accuracy'],[pct(harm?caught/harm:null),'Harmful posts caught (recall)'],[pct(benign?fa/benign:null),'Harmless posts wrongly flagged'],[done.length+' / '+items().length,'Captions reviewed']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+  $('pc').tBodies[0].innerHTML=KEYS.map(k=>{const {tp,fp,fn}=pc[k],P=tp+fp?tp/(tp+fp):null,R=tp+fn?tp/(tp+fn):null,F=P!=null&&R!=null&&P+R?2*P*R/(P+R):null;return`<tr><td>${CAT[k].n}</td><td class="n">${Math.round(CAT[k].thr*100)}</td><td class="n">${pct(P)}</td><td class="n">${pct(R)}</td><td class="n">${pct(F)}</td><td class="n">${tp+fn}</td></tr>`}).join('');
+  $('ps').tBodies[0].innerHTML=Object.keys(sc).length?Object.entries(sc).map(([s,v])=>`<tr><td>${esc(s)}</td><td class="n">${v.n}</td><td class="n">${v.h?pct(v.c/v.h):'n/a'}</td><td class="n">${v.b?pct(v.f/v.b):'n/a'}</td></tr>`).join(''):'<tr><td colspan="4" class="meta">No reviewed captions yet.</td></tr>';
+  $('pe').tBodies[0].innerHTML=errs.length?errs.map(([id,t,lab,p])=>{const tg=(reviews[id]||{}).tag||'';const kind=lab==='none'?'False alarm':p==='none'?'Missed '+LABELS[lab].toLowerCase():'Said '+LABELS[p].toLowerCase()+', was '+LABELS[lab].toLowerCase();return`<tr data-id="${esc(id)}"><td>${esc(t)}</td><td>${esc(kind)}</td><td><select aria-label="Failure type" data-a="tag"${PUBLIC?' disabled':''}><option value="">Tag a reason</option>${TAGS.map(x=>`<option${x===tg?' selected':''}>${x}</option>`).join('')}</select></td><td><textarea data-a="note"${PUBLIC?' readonly':''} aria-label="Why it matters and possible fix" style="min-height:64px;font-size:14px" placeholder="Why it matters; possible improvement">${esc((reviews[id]||{}).note||'')}</textarea></td></tr>`}).join(''):'<tr><td colspan="4" class="meta">No errors among reviewed captions.</td></tr>';
+  const mm=done.filter(x=>x[2]);let mh=0,mr=0,ma=0,mai=0,mb=0,mfr=0,mfa=0,mbai=0;
+  for(const [id,t] of mm){const lab=reviews[id].label,ai=(reviews[id]||{}).ai,r=predict(t);if(lab!=='none'){mh++;if(r!=='none')mr++;if(ai&&ai.category){mai++;if(ai.category!=='none')ma++}}else{mb++;if(r!=='none')mfr++;if(ai&&ai.category){mbai++;if(ai.category!=='none')mfa++}}}
+  $('mm').innerHTML=mm.length?[[pct(mh?mr/mh:null),'Harmful caught by caption-only rules'],[pct(mai?ma/mai:null),'Harmful caught by AI reading image + caption'],[pct(mbai?mfa/mbai:null),'Harmless wrongly flagged by the AI'],[mm.length+'','Image + caption posts reviewed']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join(''):'<div><span>No image + caption posts reviewed yet. Add some from the review queue.</span></div>';
+  const LK=Object.keys(LABELS),cm={};LK.forEach(a=>{cm[a]={};LK.forEach(b=>cm[a][b]=0)});for(const [id,t] of done){cm[reviews[id].label]&&(cm[reviews[id].label][sysPred(id,t)]++)}
+  const short={none:'Not harmful',scam:'Scam',hate:'Hate',harass:'Threat',misinfo:'Misinfo',ctx:'Context'};
+  $('cm').innerHTML=`<thead><tr><th>Human \\ System</th>${LK.map(b=>`<th class="n">${short[b]}</th>`).join('')}</tr></thead><tbody>${LK.map(a=>`<tr><td>${short[a]}</td>${LK.map(b=>`<td class="n"${a===b&&cm[a][b]?' style="font-weight:600"':''}>${cm[a][b]||'·'}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  const cnt={};errs.forEach(([id])=>{const tg=(reviews[id]||{}).tag;if(tg)cnt[tg]=(cnt[tg]||0)+1});
+  $('tagsum').innerHTML=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([t,c])=>`<div><b>${c}</b><span>${esc(t)}</span></div>`).join('');
+}
+$('pe').addEventListener('change',e=>{const el=e.target;const id=el.closest('tr')&&el.closest('tr').dataset.id;if(!id)return;if(el.dataset.a==='tag'){reviews[id]=Object.assign({},reviews[id],{tag:el.value});saveReview(id);drawEval()}else if(el.dataset.a==='note'){reviews[id]=Object.assign({},reviews[id],{note:el.value.slice(0,600)});saveReview(id)}});
+
+/* ---------- dashboard ---------- */
+function drawDash(){
+  const groups={};Object.keys(TYPES).forEach(k=>groups[k]=[]);items().forEach(it=>groups[typeOf(it)].push(it));
+  const stat=k=>{let n=0,rc=0,an=0,ac=0;for(const it of groups[k]){const r=reviews[it[0]]||{};if(!r.label)continue;n++;if(predict(it[1])===r.label)rc++;if(r.ai&&r.ai.category){an++;if(r.ai.category===r.label)ac++}}return{n,rc,an,ac}};
+  const S={};Object.keys(TYPES).forEach(k=>S[k]=stat(k));
+  $('bars').innerHTML=Object.keys(TYPES).filter(k=>groups[k].length).map(k=>{const v=S[k],R=v.n?v.rc/v.n:null,A=v.an?v.ac/v.an:null;return`<div class="br"><span>${TYPES[k][0]}</span><div><div class="b" title="Rules"><i style="width:${(R||0)*100}%;background:var(--ink)"></i></div><div class="b" title="AI reviewer"><i style="width:${(A||0)*100}%;background:var(--acc)"></i></div><span class="meta">Rules ${pct(R)} · AI ${pct(A)} · ${v.n} reviewed</span></div></div>`}).join('')||'<p class="meta">No reviewed captions yet.</p>';
+  $('cards').innerHTML=Object.keys(TYPES).map(k=>{const v=S[k],g=groups[k];
+    const ex=g.slice(0,4).map(it=>{const r=reviews[it[0]]||{},lab=r.label;const p=predict(it[1]);return`<div class="ex"><span>${it[2]?'<b>[image]</b> ':''}${esc(it[1]||'(no caption)')}<br><span class="meta">${lab?'Human: '+esc(LABELS[lab]):'Not reviewed'} · Rules: ${p==='none'?'no flag':esc(LABELS[p])}${r.ai&&r.ai.category?' · AI: '+esc(LABELS[r.ai.category]):''}</span></span>${it[2]?'':`<button class="mini" data-try="${esc(it[0])}">Try</button>`}</div>`}).join('');
+    return`<div class="card tc"><h3>${TYPES[k][0]}</h3><div class="meta">${TYPES[k][1]}</div><div class="big" style="margin:12px 0 6px;grid-template-columns:repeat(3,minmax(0,1fr))"><div><b>${pct(v.n?v.rc/v.n:null)}</b><span>Rules accuracy</span></div><div><b>${pct(v.an?v.ac/v.an:null)}</b><span>AI accuracy</span></div><div><b>${g.length}</b><span>Test cases</span></div></div>${ex||'<p class="meta">No test cases yet.</p>'}${g.length>4?`<div class="meta">+${g.length-4} more in the review queue</div>`:''}</div>`}).join('');
+  $('runall').classList.toggle('hid',!(sample&&canWrite));
+  drawHome(groups,S);
+}
+const ICON=n=>`<svg width="20" height="20"><use href="#i-${n}"/></svg>`;
+function colChart(el,xl,data,max,ticks){
+  $(el).innerHTML=ticks.map(t=>`<div class="grid" style="bottom:${t/max*100}%"><span>${t}</span></div>`).join('')+data.map(d=>`<div class="col" title="${esc(d.l)}">${d.v.map((v,i)=>`<i class="${d.c[i]||''}" style="height:${v==null?0:Math.max(1,v/max*100)}%"></i>`).join('')}</div>`).join('');
+  $(xl).innerHTML=data.map(d=>`<span title="${esc(d.l)}">${esc(d.s||d.l)}</span>`).join('');
+}
+function drawHome(groups,S){
+  const all=items(),rev=all.filter(it=>(reviews[it[0]]||{}).label);
+  let rc=0,ai=0,ac=0,aiRulesC=0,harm=0,caught=0;
+  rev.forEach(it=>{const r=reviews[it[0]],p=predict(it[1]);if(p===r.label)rc++;if(r.ai&&r.ai.category){ai++;if(r.ai.category===r.label)ac++;if(p===r.label)aiRulesC++}if(r.label!=='none'&&r.label!=='ctx'){harm++;if(sysPred(it[0],it[1])!=='none')caught++}});
+  const R=rev.length?rc/rev.length:null,A=ai?ac/ai:null,RA=ai?aiRulesC/ai:null;
+  const added=extra.length;
+  const delta=(A!=null&&RA!=null)?Math.round((A-RA)*100):null;
+  const tiles=[
+    ['Posts in dataset',all.length,`<span class="${all.length>=100?'up':''}">${Math.min(100,Math.round(all.length))}%</span> of the 100-post target${added?` · <span class="up">+${added}</span> added by you`:''}`,'db'],
+    ['Reviewed by a human',rev.length,`<span class="up">${all.length?Math.round(rev.length/all.length*100):0}%</span> of posts labelled`,'check'],
+    ['Rules accuracy',pct(R),`Harmful posts caught: <span class="up">${pct(harm?caught/harm:null)}</span>`,'rule'],
+    ['AI reviewer accuracy',pct(A),delta==null?'Run the AI on reviewed posts to compare':`<span class="${delta>=0?'up':'down'}">${delta>=0?'+':''}${delta} pts</span> vs rules on the same posts`,'ai']];
+  $('kpitiles').innerHTML=tiles.map(([l,v,d,ic])=>`<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="ic">${ICON(ic)}</div><div class="d">${d}</div></div>`).join('');
+  const ks=Object.keys(TYPES).filter(k=>groups[k].length);
+  const SH={baseline:'Base',mix:'Mix',sarc:'Sarc.',slang:'Slang',rel:'Relig.',scamp:'Scam',spell:'Spell',image:'Image'};
+  colChart('c1','x1',ks.map(k=>({l:TYPES[k][0],s:SH[k],v:[S[k].n?S[k].rc/S[k].n*100:null,S[k].an?S[k].ac/S[k].an*100:null],c:['k','']})),100,[0,50,100]);
+  const m={'Urdu script':0,'Roman Urdu':0,'Mixed':0};all.forEach(it=>{const k=script(it[1]);if(k in m)m[k]++});
+  colChart('c2','x2',[['Urdu script','Urdu',30],['Roman Urdu','Roman',40],['Mixed','Mixed',30]].map(([k,sh,t])=>({l:k,s:sh,v:[m[k],t],c:['','t']})),Math.max(50,...Object.values(m)),[0,20,40]);
+  $('f2').textContent=`${all.length} posts written · ${Math.max(0,100-all.length)} to go`;
+  const lc={};Object.keys(LABELS).forEach(k=>lc[k]=0);rev.forEach(it=>lc[reviews[it[0]].label]++);
+  const lmax=Math.max(5,...Object.values(lc));const LS={none:'Benign',scam:'Scam',hate:'Hate',harass:'Threat',misinfo:'Misinfo',ctx:'Context'};
+  colChart('c3','x3',Object.keys(LABELS).map(k=>({l:LABELS[k],s:LS[k],v:[lc[k]],c:[k==='none'?'k':'']})),lmax,[0,Math.round(lmax/2),lmax]);
+  $('f3').textContent=rev.length?`${rev.length} posts labelled by a native speaker`:'No labels yet: start in the review queue';
+  const weakest=ks.filter(k=>S[k].n).sort((a,b)=>S[a].rc/S[a].n-S[b].rc/S[b].n)[0];
+  $('chsum').textContent=weakest?`Weakest for rules: ${TYPES[weakest][0]}`:`${ks.length} challenge types in the test set`;
+  $('ctab').tBodies[0].innerHTML=ks.map(k=>{const v=S[k],g=groups[k].length;return`<tr><td><b style="font-weight:600">${TYPES[k][0]}</b><div class="meta">${TYPES[k][1]}</div></td><td class="n">${g}</td><td class="n">${pct(v.n?v.rc/v.n:null)}</td><td class="n">${pct(v.an?v.ac/v.an:null)}</td><td><span class="meta">${g?Math.round(v.n/g*100):0}%</span><div class="pb"><i style="width:${g?v.n/g*100:0}%"></i></div></td></tr>`}).join('');
+  const ev=[];
+  for(const it of all){const r=reviews[it[0]]||{};const short=esc(String(it[1]||'image post').slice(0,46))+(String(it[1]).length>46?'…':'');
+    if(r.label&&r.at){const p=sysPred(it[0],it[1]);ev.push([r.at,p===r.label?'':'r',`Labelled ${esc(LABELS[r.label])}${p!==r.label?' · system disagreed':''}`,short])}
+    if(r.ai&&r.ai.at)ev.push([r.ai.at,'k',`AI reviewer: ${esc(LABELS[r.ai.category]||'')}`,short]);
+    if(/^[um]\d+$/.test(it[0]))ev.push([+it[0].slice(1),'','Added to the test set',short]);}
+  ev.sort((a,b)=>b[0]-a[0]);
+  if(PUBLIC){const fails=all.filter(it=>{const r=reviews[it[0]]||{};return r.label&&r.ai&&r.ai.category&&r.ai.category!==r.label});
+    $('acttitle').textContent='Notable failures';
+    $('actsum').innerHTML=`<span class="down">${fails.length}</span> posts where the AI disagreed with the human label`;
+    $('tl').innerHTML=fails.slice(0,7).map(it=>{const r=reviews[it[0]];const miss=r.label!=='none'&&r.label!=='ctx'&&(r.ai.category==='none');return`<li><span class="dot ${miss?'r':'k'}"></span><b>${miss?'Missed':'Misread'}: human said ${esc(LABELS[r.label])}, AI said ${esc(LABELS[r.ai.category])}</b><span>${esc(String(it[1]).slice(0,70))}${String(it[1]).length>70?'…':''}</span></li>`}).join('')||'<li><span class="dot"></span><b>No disagreements</b></li>';
+    return;}
+  const when=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})};
+  $('actsum').innerHTML=ev.length?`<span class="up">↑ ${ev.length}</span> actions so far`:'Activity appears as you label and review';
+  $('tl').innerHTML=ev.slice(0,7).map(([t,c,a,p])=>`<li><span class="dot ${c}"></span><b>${a}</b><span>${p}</span><br><small>${when(t)}</small></li>`).join('')||'<li><span class="dot"></span><b>No activity yet</b><small>Open the review queue to start labelling</small></li>';
+}
+$('cards').addEventListener('click',e=>{const b=e.target.closest('button[data-try]');if(!b)return;const it=itemById(b.dataset.try);if(!it)return;$('cap').value=it[1];show('analyse');render();window.scrollTo({top:0})});
+$('runall').addEventListener('click',async()=>{const todo=items().filter(it=>{const r=reviews[it[0]]||{};return r.label&&!(r.ai&&r.ai.category)&&(!it[2]||imgAI)});if(!todo.length){$('runmsg').textContent='Every reviewed caption already has an AI result.';return}
+  const b=$('runall');b.disabled=true;let i=0;
+  for(const it of todo){$('runmsg').textContent=`Reviewing ${++i} of ${todo.length}…`;try{await runAIon(it)}catch(e){$('runmsg').textContent=e&&e.code==='rate_limited'?`Paused at ${i-1} of ${todo.length}: the AI is busy. Press again in a minute to continue.`:'The AI reviewer is unavailable here.';b.disabled=false;drawDash();drawEval();drawQueue();return}if(i%3===0){drawDash()}}
+  $('runmsg').textContent=`Done: ${todo.length} captions reviewed by the AI.`;b.disabled=false;drawDash();drawEval();drawQueue()});
+
+/* ---------- tabs ---------- */
+const VIEWS={dash:['Dashboard','Where automated enforcement breaks on Pakistani content','Rules and an AI reviewer tested against a native speaker\'s labels on Urdu, Roman Urdu and code-mixed posts.'],analyse:['Analyse a post','Analyse a post','Paste a caption, optionally add an image, and see how the rules and the AI reviewer judge it.'],queue:['Review queue','Human review queue','The human label is the ground truth. Nothing is decided until a person has reviewed it.'],eval:['Evaluation','Evaluation','Precision, recall, a confusion matrix and every failure, measured only on reviewed posts.'],chal:['Challenge library','Challenge library','Harmful posts and their harmless twins for each kind of Pakistani language challenge.'],method:['Method and rules','Method, annotation rules and governance','How the system works, how labels were made, and its limits.']};
+const navs=document.querySelectorAll('.nav');
+function show(t){if(!VIEWS[t])t='dash';navs.forEach(b=>{if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});Object.keys(VIEWS).forEach(x=>$(x).classList.toggle('on',x===t));$('crumb').textContent=VIEWS[t][0];$('ptitle').textContent=VIEWS[t][1];$('psub').textContent=VIEWS[t][2];if(t==='eval')drawEval();if(t==='dash'||t==='chal')drawDash()}
+navs.forEach(b=>b.addEventListener('click',()=>{show(b.dataset.t);history.replaceState(null,'','#'+b.dataset.t);window.scrollTo({top:0})}));
+let sq='';$('search').addEventListener('input',e=>{sq=e.target.value.trim().toLowerCase();if(sq&&!$('queue').classList.contains('on'))show('queue');drawQueue()});
+show(location.hash.slice(1));
+loadLocal();render();drawQueue();drawEval();drawDash();
+
+/* ---------- public data ---------- */
+const MAPL={benign:'none',harassment:'harass',threat:'harass',identity_hate:'hate',scam:'scam',misinformation:'misinfo',context_dependent:'ctx'};
+const MAPT={'Sarcasm':'sarc','Code-mixing':'mix','Regional slang':'slang','Religious terms':'rel','Scam phrasing':'scamp','Spelling tricks':'spell'};
+fetch('data.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+  if(!d||!Array.isArray(d.posts)||!d.posts.length)return;
+  PUBLIC=true;canWrite=false;SEED.length=0;extra=[];reviews={};Object.keys(TMAP).forEach(k=>delete TMAP[k]);
+  const t0=Date.parse((d.meta&&d.meta.run_date)||'')||Date.now();
+  d.posts.forEach((p,i)=>{const id=String(p.id||('p'+i));SEED.push([id,String(p.post||'')]);if(MAPT[p.phenomenon])TMAP[id]=MAPT[p.phenomenon];
+    const r={};const hl=MAPL[String(p.human_label||'').trim().toLowerCase()];if(hl){r.label=hl;r.at=t0+i}
+    const al=MAPL[String(p.ai_label||'').trim().toLowerCase()];if(al)r.ai={category:al,confidence:+p.ai_confidence||0,rationale:String(p.ai_explanation||''),at:t0+i+1};
+    if(p.annotation_note)r.note=String(p.annotation_note);reviews[id]=r});
+  const m=d.meta||{};$('store').textContent='Read-only: labels by a native speaker, AI results from '+(m.model||'an LLM')+(m.run_date?' run on '+m.run_date:'')+'.';
+  $('srcnote').textContent=`${d.posts.length} posts labelled by Sumaiyya Ali. AI verdicts from ${m.model||'an LLM'}${m.run_date?', run '+m.run_date:''}.`;
+  if(m.live_demo_url&&/^https:\/\//.test(m.live_demo_url)){const a=$('live');a.href=m.live_demo_url;a.classList.remove('hid');$('live2').href=m.live_demo_url;$('live2').classList.remove('hid')}
+  drawQueue();drawEval();drawDash();
+}).catch(()=>{});
+
+}
+</script>
+</body>
+</html>
